@@ -1,0 +1,66 @@
+@import "tailwindcss";
+
+@layer utilities {
+  .font-noto-sans {
+    font-family: 'Noto Sans Tamil', system-ui, sans-serif;
+  }
+  .font-noto-serif {
+    font-family: 'Noto Serif Tamil', Georgia, serif;
+  }
+  .font-mukta {
+    font-family: 'Mukta Malar', sans-serif;
+  }
+  .font-arima {
+    font-family: 'Arima', cursive;
+  }
+  .font-anek {
+    font-family: 'Anek Tamil', sans-serif;
+  }
+  .font-marutham {
+    font-family: 'Latha', 'Noto Sans Tamil', sans-serif;
+  }
+  .font-system {
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+}
+
+/* Custom Print styles */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 15mm 12mm 15mm 12mm;
+  }
+
+  body {
+    background-color: #ffffff !important;
+    color: #000000 !important;
+    font-size: 11pt !important;
+    line-height: 1.4 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .print-page-break {
+    page-break-after: always !important;
+    break-after: page !important;
+  }
+
+  .print-avoid-break {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  .print-container {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+}
