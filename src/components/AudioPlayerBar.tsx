@@ -12,12 +12,8 @@ import {
   SkipForward,
   SkipBack,
   Volume2,
-  Settings2,
-  ChevronDown,
   Repeat,
-  Sparkles,
-  X,
-  Radio
+  X
 } from 'lucide-react';
 
 interface AudioPlayerBarProps {
@@ -41,15 +37,31 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
 }) => {
   const [playbackRate, setPlaybackRate] = useState<number>(1.0);
   const [autoPlayNext, setAutoPlayNext] = useState<boolean>(true);
-  const [isExpanded, setIsExpanded] = useState<boolean>(false);
   const [isMinimized, setIsMinimized] = useState<boolean>(false);
-  const [audioSourceMode, setAudioSourceMode] = useState<'google' | 'web-speech'>('google');
 
-  // Ref for the HTML5 Audio element
+  // Refs for tracking mutable values across callbacks without stale closure bugs
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioChunksRef = useRef<string[]>([]);
   const currentChunkIndexRef = useRef<number>(0);
-  const activeQAIdRef = useRef<number | null>(null);
+
+  const currentQARef = useRef<QAItem | null>(currentQA);
+  const allQAsRef = useRef<QAItem[]>(allQAs);
+  const autoPlayNextRef = useRef<boolean>(autoPlayNext);
+  const playbackRateRef = useRef<number>(playbackRate);
+  const lastPlayedIdRef = useRef<number | null>(null);
+
+  // Synchronize state into refs
+  useEffect(() => { currentQARef.current = currentQA; }, [currentQA]);
+  useEffect(() => { allQAsRef.current = allQAs; }, [allQAs]);
+  useEffect(() => { autoPlayNextRef.current = autoPlayNext; }, [autoPlayNext]);
+  useEffect(() => { playbackRateRef.current = playbackRate; }, [playbackRate]);
+
+  // Update playback rate on active HTML5 audio element
+  useEffect(() => {
+    if (audioRef.current) {
+      audioRef.current.playbackRate = playbackRate;
+    }
+  }, [playbackRate]);
 
   // Initialize HTML5 Audio element on mount
   useEffect(() => {
@@ -62,23 +74,23 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
 
     audio.onerror = () => {
       console.warn("Server TTS audio error, attempting fallback URL...");
-      // Try fallback direct Google Translate TTS URL
-      if (currentQA && audioChunksRef.current.length > 0) {
-        const fallbackUrls = getFallbackTamilAudioUrls(formatQAForTamilSpeech(currentQA));
+      const activeQA = currentQARef.current;
+      if (activeQA && audioChunksRef.current.length > 0) {
+        const fallbackUrls = getFallbackTamilAudioUrls(formatQAForTamilSpeech(activeQA));
         const idx = currentChunkIndexRef.current;
         if (fallbackUrls[idx] && audio.src !== fallbackUrls[idx]) {
           audio.src = fallbackUrls[idx];
-          audio.playbackRate = playbackRate;
+          audio.playbackRate = playbackRateRef.current;
           audio.play().catch(err => {
             console.warn("Fallback HTML5 play failed:", err);
-            // Switch to Web Speech API fallback if audio autoplay fails
-            playWithWebSpeech(currentQA);
+            playWithWebSpeech(activeQA);
           });
           return;
         }
       }
       onPlayStateChange(false);
       setCurrentlyPlayingQAId(null);
+      lastPlayedIdRef.current = null;
     };
 
     return () => {
@@ -87,13 +99,6 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
     };
   }, []);
 
-  // Update playback rate on active audio
-  useEffect(() => {
-    if (audioRef.current) {
-      audioRef.current.playbackRate = playbackRate;
-    }
-  }, [playbackRate]);
-
   // Handle when one audio chunk ends
   const handleChunkEnded = () => {
     const nextIdx = currentChunkIndexRef.current + 1;
@@ -101,33 +106,34 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
       currentChunkIndexRef.current = nextIdx;
       if (audioRef.current) {
         audioRef.current.src = audioChunksRef.current[nextIdx];
-        audioRef.current.playbackRate = playbackRate;
+        audioRef.current.playbackRate = playbackRateRef.current;
         audioRef.current.play().catch(console.warn);
       }
     } else {
       // Question audio completed!
-      onPlayStateChange(false);
+      const activeQA = currentQARef.current;
+      const allList = allQAsRef.current;
 
-      if (autoPlayNext && currentQA) {
-        const currentIndex = allQAs.findIndex(q => q.id === currentQA.id);
-        if (currentIndex !== -1 && currentIndex < allQAs.length - 1) {
-          const nextQA = allQAs[currentIndex + 1];
-          onSelectQA(nextQA);
-          setTimeout(() => {
-            playQA(nextQA);
-          }, 350);
+      if (autoPlayNextRef.current && activeQA) {
+        const currentIndex = allList.findIndex(q => q.id === activeQA.id);
+        if (currentIndex !== -1 && currentIndex < allList.length - 1) {
+          const nextQA = allList[currentIndex + 1];
+          onSelectQA(nextQA); // triggers state change, which effect picks up
         } else {
+          onPlayStateChange(false);
           setCurrentlyPlayingQAId(null);
+          lastPlayedIdRef.current = null;
         }
       } else {
+        onPlayStateChange(false);
         setCurrentlyPlayingQAId(null);
+        lastPlayedIdRef.current = null;
       }
     }
   };
 
   // Play given Q&A using Google Audio TTS
   const playQA = (qa: QAItem) => {
-    // Cancel Web Speech API if active
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel();
     }
@@ -137,12 +143,12 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
 
     audioChunksRef.current = primaryUrls;
     currentChunkIndexRef.current = 0;
-    activeQAIdRef.current = qa.id;
+    lastPlayedIdRef.current = qa.id;
 
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current.src = primaryUrls[0];
-      audioRef.current.playbackRate = playbackRate;
+      audioRef.current.playbackRate = playbackRateRef.current;
 
       audioRef.current.play()
         .then(() => {
@@ -155,14 +161,13 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
           audioChunksRef.current = fallbackUrls;
           if (audioRef.current) {
             audioRef.current.src = fallbackUrls[0];
-            audioRef.current.playbackRate = playbackRate;
+            audioRef.current.playbackRate = playbackRateRef.current;
             audioRef.current.play()
               .then(() => {
                 onPlayStateChange(true);
                 setCurrentlyPlayingQAId(qa.id);
               })
               .catch(() => {
-                // Final fallback to Web Speech
                 playWithWebSpeech(qa);
               });
           }
@@ -179,12 +184,14 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
 
     const utterance = new SpeechSynthesisUtterance(spokenText);
     utterance.lang = 'ta-IN';
-    utterance.rate = playbackRate;
+    utterance.rate = playbackRateRef.current;
 
     const taVoice = window.speechSynthesis.getVoices().find(
       v => v.lang.startsWith('ta') || v.name.toLowerCase().includes('tamil')
     );
     if (taVoice) utterance.voice = taVoice;
+
+    lastPlayedIdRef.current = qa.id;
 
     utterance.onstart = () => {
       onPlayStateChange(true);
@@ -192,38 +199,56 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
     };
 
     utterance.onend = () => {
-      onPlayStateChange(false);
-      if (autoPlayNext) {
-        const currentIndex = allQAs.findIndex(q => q.id === qa.id);
-        if (currentIndex !== -1 && currentIndex < allQAs.length - 1) {
-          const nextQA = allQAs[currentIndex + 1];
+      if (autoPlayNextRef.current) {
+        const activeQA = currentQARef.current || qa;
+        const allList = allQAsRef.current;
+        const currentIndex = allList.findIndex(q => q.id === activeQA.id);
+        if (currentIndex !== -1 && currentIndex < allList.length - 1) {
+          const nextQA = allList[currentIndex + 1];
           onSelectQA(nextQA);
-          setTimeout(() => playWithWebSpeech(nextQA), 300);
         } else {
+          onPlayStateChange(false);
           setCurrentlyPlayingQAId(null);
+          lastPlayedIdRef.current = null;
         }
       } else {
+        onPlayStateChange(false);
         setCurrentlyPlayingQAId(null);
+        lastPlayedIdRef.current = null;
       }
     };
 
     window.speechSynthesis.speak(utterance);
   };
 
+  // React when isPlaying is true and currentQA changes OR when play button clicked
+  useEffect(() => {
+    if (isPlaying && currentQA) {
+      if (lastPlayedIdRef.current !== currentQA.id) {
+        playQA(currentQA);
+      } else if (audioRef.current && audioRef.current.paused) {
+        audioRef.current.play().catch(console.warn);
+      }
+    } else if (!isPlaying) {
+      if (audioRef.current && !audioRef.current.paused) {
+        audioRef.current.pause();
+      }
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window && window.speechSynthesis.speaking) {
+        window.speechSynthesis.pause();
+      }
+    }
+  }, [isPlaying, currentQA?.id]);
+
   // Toggle play / pause
   const handleTogglePlay = () => {
     if (!currentQA) return;
 
     if (isPlaying) {
-      if (audioRef.current) audioRef.current.pause();
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.pause();
       onPlayStateChange(false);
     } else {
-      if (audioRef.current && audioRef.current.src && activeQAIdRef.current === currentQA.id) {
-        audioRef.current.playbackRate = playbackRate;
-        audioRef.current.play()
-          .then(() => onPlayStateChange(true))
-          .catch(() => playQA(currentQA));
+      if (lastPlayedIdRef.current === currentQA.id && audioRef.current && audioRef.current.src) {
+        onPlayStateChange(true);
+        audioRef.current.play().catch(() => playQA(currentQA));
       } else {
         playQA(currentQA);
       }
@@ -239,6 +264,7 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel();
     }
+    lastPlayedIdRef.current = null;
     onPlayStateChange(false);
     setCurrentlyPlayingQAId(null);
   };
@@ -250,7 +276,6 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
     if (currentIndex !== -1 && currentIndex < allQAs.length - 1) {
       const nextQA = allQAs[currentIndex + 1];
       onSelectQA(nextQA);
-      playQA(nextQA);
     }
   };
 
@@ -261,189 +286,139 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
     if (currentIndex > 0) {
       const prevQA = allQAs[currentIndex - 1];
       onSelectQA(prevQA);
-      playQA(prevQA);
     }
   };
 
-  // React when currentQA changes while playing
-  useEffect(() => {
-    if (isPlaying && currentQA && currentlyPlayingQAId !== currentQA.id) {
-      playQA(currentQA);
-    }
-  }, [currentQA]);
+  // Cycle speed function
+  const handleCycleSpeed = () => {
+    const rates = [1.0, 1.25, 1.5, 0.75];
+    const nextIdx = (rates.indexOf(playbackRate) + 1) % rates.length;
+    setPlaybackRate(rates[nextIdx]);
+  };
 
   if (isMinimized) {
     return (
       <div className="no-print fixed bottom-4 right-4 z-50">
         <button
           onClick={() => setIsMinimized(false)}
-          className="p-3 bg-amber-900 hover:bg-amber-950 text-amber-50 rounded-full shadow-2xl border-2 border-amber-600 flex items-center gap-2 font-bold text-xs"
+          className="p-2.5 bg-[#4A1521] hover:bg-[#5C1D2A] text-[#FFF8E7] rounded-full shadow-2xl border border-[#7A2838] flex items-center gap-2 font-bold text-xs backdrop-blur-md transition-transform active:scale-95"
+          title="ஆடியோ பிளேயரைத் திற"
         >
-          <Volume2 size={18} className={isPlaying ? 'animate-pulse text-amber-400' : ''} />
-          <span>கூகுள் தமிழ் ஆடியோ</span>
+          <Volume2 size={18} className={isPlaying ? 'animate-pulse text-[#E8C88B]' : 'text-[#E8C88B]/80'} />
+          {currentlyPlayingQAId && (
+            <span className="bg-[#2D0A12] px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold text-[#E8C88B]">
+              #{currentlyPlayingQAId}
+            </span>
+          )}
         </button>
       </div>
     );
   }
 
   return (
-    <div className="no-print fixed bottom-0 left-0 right-0 z-50 bg-amber-950/95 backdrop-blur-md text-amber-50 border-t border-amber-800/80 shadow-2xl transition-all">
-      <div className="max-w-7xl mx-auto px-2.5 sm:px-6 py-1.5 sm:py-2">
+    <div className="no-print fixed bottom-4 left-1/2 -translate-x-1/2 z-50 max-w-[95vw]">
+      {/* Icon-Based Classic Book Floating Pill Bar */}
+      <div className="bg-[#3B111A]/95 backdrop-blur-md text-[#FFF8E7] rounded-full border border-[#8C2C40] shadow-2xl px-2.5 sm:px-3.5 py-1.5 flex items-center gap-1 sm:gap-2 select-none">
 
-        {/* Main Mini Player Controls */}
-        <div className="flex items-center justify-between gap-1.5 sm:gap-4">
-
-          {/* Active Q&A Info */}
-          <div className="flex items-center gap-2 min-w-0 flex-1">
-            <div className={`p-1.5 sm:p-2 rounded-xl flex items-center justify-center transition-all ${
-              isPlaying
-                ? 'bg-amber-600 text-amber-50 animate-pulse shadow-md'
-                : 'bg-amber-900/80 text-amber-300 border border-amber-800'
-            }`}>
-              <Radio size={16} />
-            </div>
-
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5 text-[10px] sm:text-[11px] text-amber-300/90 font-semibold uppercase tracking-wider font-mono">
-                <span>கூகுள் தமிழ் குரல்</span>
-                {currentlyPlayingQAId && (
-                  <span className="px-1 py-0.2 rounded bg-amber-800 text-amber-100 font-bold">
-                    Q#{currentlyPlayingQAId}
-                  </span>
-                )}
-              </div>
-
-              <p className="text-xs sm:text-sm font-semibold truncate text-amber-100 font-noto-sans leading-tight">
-                {currentQA ? currentQA.question : 'வாசிக்கத் தயாராக உள்ளது'}
-              </p>
-            </div>
-          </div>
-
-          {/* Transport Buttons */}
-          <div className="flex items-center gap-1 sm:gap-2">
-            <button
-              onClick={handlePrevious}
-              disabled={!currentQA || allQAs.findIndex(q => q.id === currentQA.id) <= 0}
-              className="p-1 sm:p-2 rounded-xl text-amber-200 hover:bg-amber-900/80 disabled:opacity-30 transition-colors"
-              title="முந்தைய கேள்வி"
-            >
-              <SkipBack size={16} />
-            </button>
-
-            <button
-              onClick={handleTogglePlay}
-              disabled={!currentQA}
-              className="p-2 sm:p-2.5 rounded-full bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-amber-950 font-bold shadow-md transition-transform active:scale-95 disabled:opacity-50"
-              title={isPlaying ? "நிறுத்து" : "கூகுள் தமிழ் குரலில் கேள்"}
-            >
-              {isPlaying ? <Pause size={18} className="fill-amber-950" /> : <Play size={18} className="fill-amber-950 ml-0.5" />}
-            </button>
-
-            <button
-              onClick={handleStop}
-              disabled={!isPlaying && !currentlyPlayingQAId}
-              className="p-1 sm:p-2 rounded-xl text-amber-200 hover:bg-amber-900/80 disabled:opacity-30 transition-colors"
-              title="நிறுத்து"
-            >
-              <Square size={16} />
-            </button>
-
-            <button
-              onClick={handleNext}
-              disabled={!currentQA || allQAs.findIndex(q => q.id === currentQA.id) >= allQAs.length - 1}
-              className="p-1 sm:p-2 rounded-xl text-amber-200 hover:bg-amber-900/80 disabled:opacity-30 transition-colors"
-              title="அடுத்த கேள்வி"
-            >
-              <SkipForward size={16} />
-            </button>
-          </div>
-
-          {/* Speed & Settings */}
-          <div className="flex items-center gap-1 sm:gap-2">
-            {/* Playback Rate */}
-            <select
-              value={playbackRate}
-              onChange={(e) => {
-                const newRate = parseFloat(e.target.value);
-                setPlaybackRate(newRate);
-              }}
-              className="bg-amber-900/90 text-amber-100 font-mono text-[11px] font-bold px-1.5 py-1 rounded-lg border border-amber-700 focus:outline-none cursor-pointer"
-              title="வேகம்"
-            >
-              <option value="0.75">0.75x</option>
-              <option value="1.0">1.0x</option>
-              <option value="1.25">1.25x</option>
-              <option value="1.5">1.5x</option>
-            </select>
-
-            {/* Continuous Play */}
-            <button
-              onClick={() => setAutoPlayNext(!autoPlayNext)}
-              className={`p-1.5 rounded-lg text-xs font-semibold border transition-colors flex items-center gap-1 ${
-                autoPlayNext
-                  ? 'bg-amber-800 text-amber-100 border-amber-600'
-                  : 'bg-amber-950/60 text-amber-400/60 border-amber-900'
-              }`}
-              title="அடுத்த கேள்வியை தானாக வாசி"
-            >
-              <Repeat size={14} />
-              <span className="hidden lg:inline">தொடர் வாசிப்பு</span>
-            </button>
-
-            {/* Expand Settings */}
-            <button
-              onClick={() => setIsExpanded(!isExpanded)}
-              className="p-1 sm:p-2 rounded-lg text-amber-300 hover:bg-amber-900/80 transition-colors"
-              title="அமைப்புகள்"
-            >
-              {isExpanded ? <ChevronDown size={16} /> : <Settings2 size={16} />}
-            </button>
-
-            {/* Minimize Bar */}
-            <button
-              onClick={() => setIsMinimized(true)}
-              className="p-1 rounded-lg text-amber-400/70 hover:text-amber-100 transition-colors"
-              title="மறை"
-            >
-              <X size={15} />
-            </button>
-          </div>
-
+        {/* Audio Pulse Icon & QA Number Badge */}
+        <div className="flex items-center gap-1 pr-1 border-r border-[#6E2232]">
+          <Volume2
+            size={16}
+            className={`shrink-0 ${
+              isPlaying ? 'animate-pulse text-[#E8C88B]' : 'text-[#E8C88B]/70'
+            }`}
+          />
+          {currentlyPlayingQAId ? (
+            <span className="px-1.5 py-0.5 rounded-full bg-[#2D0A12] text-[#E8C88B] border border-[#8C2C40] text-[11px] font-bold font-mono">
+              #{currentlyPlayingQAId}
+            </span>
+          ) : (
+            <span className="text-[11px] text-[#E8C88B]/80 font-mono font-medium hidden sm:inline">
+              ஆடியோ
+            </span>
+          )}
         </div>
 
-        {/* Expanded Info Drawer */}
-        {isExpanded && (
-          <div className="mt-2 pt-2 border-t border-amber-800/80 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="flex items-center gap-2">
-              <span className="text-amber-300 font-medium">ஆடியோ எஞ்சின்:</span>
-              <button
-                onClick={() => setAudioSourceMode('google')}
-                className={`px-2.5 py-1 rounded-lg border text-xs font-semibold transition-colors ${
-                  audioSourceMode === 'google'
-                    ? 'bg-amber-800 text-amber-100 border-amber-600'
-                    : 'bg-amber-950/50 text-amber-300/70 border-amber-900'
-                }`}
-              >
-                கூகுள் தமிழ் HD (Google Tamil Voice Stream)
-              </button>
-              <button
-                onClick={() => setAudioSourceMode('web-speech')}
-                className={`px-2.5 py-1 rounded-lg border text-xs font-semibold transition-colors ${
-                  audioSourceMode === 'web-speech'
-                    ? 'bg-amber-800 text-amber-100 border-amber-600'
-                    : 'bg-amber-950/50 text-amber-300/70 border-amber-900'
-                }`}
-              >
-                Web Speech API
-              </button>
-            </div>
+        {/* Transport Icon Controls */}
+        <div className="flex items-center gap-0.5 sm:gap-1">
+          {/* Previous Question */}
+          <button
+            onClick={handlePrevious}
+            disabled={!currentQA || allQAs.findIndex(q => q.id === currentQA.id) <= 0}
+            className="p-1.5 rounded-full text-[#F7E7CE] hover:bg-[#5C1D2A] disabled:opacity-30 transition-colors"
+            title="முந்தைய கேள்வி"
+          >
+            <SkipBack size={16} />
+          </button>
 
-            <div className="flex items-center gap-1.5 text-amber-300/80">
-              <Sparkles size={14} className="text-amber-400" />
-              <span>தமிழில் தெளிவான வார்த்தைகள் மற்றும் அதிகார வசன எண்களுடன் வாசிக்கப்படுகிறது.</span>
-            </div>
-          </div>
-        )}
+          {/* Play / Pause Main Button */}
+          <button
+            onClick={handleTogglePlay}
+            disabled={!currentQA}
+            className="p-2 rounded-full bg-[#E8C88B] hover:bg-[#F0D6A3] text-[#3B111A] font-bold shadow-md transition-transform active:scale-90 disabled:opacity-50"
+            title={isPlaying ? "நிறுத்து" : "கூகுள் தமிழ் குரலில் கேள்"}
+          >
+            {isPlaying ? (
+              <Pause size={17} className="fill-[#3B111A]" />
+            ) : (
+              <Play size={17} className="fill-[#3B111A] ml-0.5" />
+            )}
+          </button>
+
+          {/* Stop Button */}
+          <button
+            onClick={handleStop}
+            disabled={!isPlaying && !currentlyPlayingQAId}
+            className="p-1.5 rounded-full text-[#F7E7CE] hover:bg-[#5C1D2A] disabled:opacity-30 transition-colors"
+            title="நிறுத்து"
+          >
+            <Square size={14} />
+          </button>
+
+          {/* Next Question */}
+          <button
+            onClick={handleNext}
+            disabled={!currentQA || allQAs.findIndex(q => q.id === currentQA.id) >= allQAs.length - 1}
+            className="p-1.5 rounded-full text-[#F7E7CE] hover:bg-[#5C1D2A] disabled:opacity-30 transition-colors"
+            title="அடுத்த கேள்வி"
+          >
+            <SkipForward size={16} />
+          </button>
+        </div>
+
+        {/* Speed & Repeat Toggles */}
+        <div className="flex items-center gap-1 pl-1 border-l border-[#6E2232]">
+          {/* Speed Toggle Pill */}
+          <button
+            onClick={handleCycleSpeed}
+            className="px-1.5 py-0.5 rounded-md bg-[#2D0A12] hover:bg-[#5C1D2A] border border-[#7A2838] text-[11px] font-mono font-bold text-[#E8C88B] transition-colors"
+            title="வாசிப்பு வேகம்"
+          >
+            {playbackRate}x
+          </button>
+
+          {/* Auto-Play Repeat Toggle */}
+          <button
+            onClick={() => setAutoPlayNext(!autoPlayNext)}
+            className={`p-1.5 rounded-full transition-colors ${
+              autoPlayNext
+                ? 'bg-[#6E2232] text-[#FFF8E7] border border-[#963045]'
+                : 'text-stone-400 hover:text-stone-200'
+            }`}
+            title={autoPlayNext ? "தொடர் வாசிப்பு ஆன்" : "தொடர் வாசிப்பு ஆஃப்"}
+          >
+            <Repeat size={15} />
+          </button>
+
+          {/* Minimize / Dismiss Button */}
+          <button
+            onClick={() => setIsMinimized(true)}
+            className="p-1 rounded-full text-[#E8C88B]/70 hover:text-[#FFF8E7] transition-colors ml-0.5"
+            title="மறை"
+          >
+            <X size={15} />
+          </button>
+        </div>
 
       </div>
     </div>

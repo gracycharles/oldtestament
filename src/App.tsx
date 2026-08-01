@@ -70,10 +70,10 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF8F5] dark:bg-[#121214] text-slate-800 dark:text-slate-100 antialiased font-noto-sans selection:bg-amber-200 selection:text-amber-900 pb-20">
+    <div className="min-h-screen flex flex-col bg-[#FAF7F2] dark:bg-[#1A1615] text-stone-800 dark:text-stone-100 antialiased font-noto-sans selection:bg-amber-200 selection:text-amber-950 pb-20">
       
-      {/* Ultra-Compact, Minimal Mobile Navigation Bar */}
-      <header className="no-print bg-amber-950/95 backdrop-blur-md text-amber-50 shadow-sm border-b border-amber-900/80 sticky top-0 z-40">
+      {/* Classic Printed Book Navigation Header */}
+      <header className="no-print bg-[#4A1521] text-[#F7E7CE] shadow-md border-b border-[#7A2838] sticky top-0 z-40 backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-2.5 sm:px-6 py-1.5 flex items-center justify-between gap-2">
           
           {/* Minimal App Branding */}
@@ -81,28 +81,28 @@ export default function App() {
             className="flex items-center gap-2 cursor-pointer group shrink-0"
             onClick={() => setActiveTab('index')}
           >
-            <div className="p-1 sm:p-1.5 rounded-lg bg-gradient-to-br from-amber-600 to-amber-800 text-amber-50 shadow-sm group-hover:scale-105 transition-transform">
+            <div className="p-1 sm:p-1.5 rounded-lg bg-[#6E2232] text-[#F7E7CE] border border-[#963045] shadow-sm group-hover:scale-105 transition-transform">
               <BookOpen size={16} />
             </div>
 
             <div className="min-w-0">
-              <h1 className="font-bold text-xs sm:text-sm font-noto-serif leading-tight text-amber-100 truncate">
+              <h1 className="font-bold text-xs sm:text-sm font-noto-serif leading-tight text-[#F7E7CE] truncate">
                 வேதாகம Q&A
               </h1>
-              <p className="text-[9px] sm:text-[10px] text-amber-300/80 font-medium truncate hidden sm:block">
+              <p className="text-[9px] sm:text-[10px] text-[#E8C88B]/90 font-medium truncate hidden sm:block">
                 பழைய ஏற்பாடு • 39 புத்தகங்கள் • 1000+ Q&A
               </p>
             </div>
           </div>
 
-          {/* Navigation Tabs - Ultra Sleek & Space Saving */}
+          {/* Navigation Tabs - Classic Book Style */}
           <div className="flex items-center gap-1">
             <button
               onClick={() => setActiveTab('index')}
               className={`flex items-center gap-1 px-2.5 py-1 rounded-lg font-medium text-xs transition-all ${
                 activeTab === 'index'
-                  ? 'bg-amber-800 text-amber-50 font-semibold border border-amber-600 shadow-sm'
-                  : 'text-amber-200/90 hover:bg-amber-900/60'
+                  ? 'bg-[#6E2232] text-[#FFF8E7] font-semibold border border-[#B33A52] shadow-xs'
+                  : 'text-[#E8C88B]/90 hover:bg-[#5C1D2A]'
               }`}
               title="பொருளடக்கம்"
             >
@@ -114,8 +114,8 @@ export default function App() {
               onClick={() => setActiveTab('reader')}
               className={`flex items-center gap-1 px-2.5 py-1 rounded-lg font-medium text-xs transition-all ${
                 activeTab === 'reader'
-                  ? 'bg-amber-800 text-amber-50 font-semibold border border-amber-600 shadow-sm'
-                  : 'text-amber-200/90 hover:bg-amber-900/60'
+                  ? 'bg-[#6E2232] text-[#FFF8E7] font-semibold border border-[#B33A52] shadow-xs'
+                  : 'text-[#E8C88B]/90 hover:bg-[#5C1D2A]'
               }`}
               title="வாசிப்பு"
             >
@@ -129,8 +129,8 @@ export default function App() {
                 onClick={() => setActiveTab('print')}
                 className={`hidden md:flex items-center gap-1 px-2.5 py-1 rounded-lg font-medium text-xs transition-all ${
                   activeTab === 'print'
-                    ? 'bg-amber-800 text-amber-50 font-semibold border border-amber-600 shadow-sm'
-                    : 'text-amber-200/90 hover:bg-amber-900/60'
+                    ? 'bg-[#6E2232] text-[#FFF8E7] font-semibold border border-[#B33A52] shadow-xs'
+                    : 'text-[#E8C88B]/90 hover:bg-[#5C1D2A]'
                 }`}
                 title="அச்சிடு / PDF"
               >
@@ -142,7 +142,7 @@ export default function App() {
             {/* Front Matter Button */}
             <button
               onClick={() => setShowFrontMatter(true)}
-              className="p-1 sm:px-2 sm:py-1 rounded-lg text-xs font-medium text-amber-300/90 hover:bg-amber-900/60 border border-amber-800/60 flex items-center gap-1"
+              className="p-1 sm:px-2 sm:py-1 rounded-lg text-xs font-medium text-[#E8C88B] hover:bg-[#5C1D2A] border border-[#7A2838] flex items-center gap-1"
               title="வாழ்த்துரை & விவரங்கள்"
             >
               <Info size={14} />
@@ -202,11 +202,11 @@ export default function App() {
       />
 
       {/* App Footer */}
-      <footer className="no-print bg-amber-950 text-amber-200/80 border-t border-amber-900 py-4 px-4 text-xs text-center font-noto-serif space-y-1 mt-6">
-        <p className="font-semibold text-amber-100 text-xs sm:text-sm">
-          வேதாகமத்தின் 2000 கேள்விகளும் பதில்களும் — பழைய ஏற்பாடு (1000+ Q&A)
+      <footer className="no-print bg-[#2A0A10] text-[#E8C88B]/90 border-t border-[#5C1D2A] py-4 px-4 text-xs text-center font-noto-serif space-y-1 mt-6">
+        <p className="font-semibold text-[#FFF8E7] text-xs sm:text-sm">
+          வேதாகமத்தின் கேள்விகளும் பதில்களும் — பழைய ஏற்பாடு (1000+ Q&A)
         </p>
-        <p className="text-amber-300/70 text-[11px]">
+        <p className="text-[#D4AF37]/80 text-[11px]">
           ஆசிரியர்: சகோதரி. கிரேஸி சார்லஸ் முல்லர் • அப்போஸ்தல விசுவாச சபை, சென்னை - 37
         </p>
       </footer>

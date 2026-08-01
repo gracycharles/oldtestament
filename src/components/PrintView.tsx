@@ -86,14 +86,14 @@ export const PrintView: React.FC = () => {
       <div className="print-container bg-white p-6 sm:p-10 rounded-2xl border border-slate-200 shadow-lg text-slate-900 font-noto-serif">
         
         {/* Cover Document Title for Print Header */}
-        <div className="text-center py-6 border-b-2 border-slate-900 mb-8 space-y-2">
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 font-noto-serif">
-            வேதாகமத்தின் 2000 கேள்விகளும் பதில்களும்
+        <div className="text-center py-6 border-b-2 border-stone-900 mb-8 space-y-2">
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#3B111A] font-noto-serif">
+            வேதாகமத்தின் கேள்விகளும் பதில்களும்
           </h1>
-          <h2 className="text-lg font-bold text-slate-700 font-noto-serif">
-            பழைய ஏற்பாடு — 39 புத்தகங்கள்
+          <h2 className="text-lg font-bold text-[#5C1D2A] font-noto-serif">
+            பழைய ஏற்பாடு — 39 புத்தகங்கள் (1000+ Q&A)
           </h2>
-          <p className="text-xs text-slate-500 font-sans">
+          <p className="text-xs text-stone-600 font-sans">
             அப்போஸ்தல விசுவாச சபை • சென்னை - 37
           </p>
         </div>
@@ -147,8 +147,8 @@ export const PrintView: React.FC = () => {
         </div>
 
         {/* Footer for Print Page */}
-        <div className="mt-12 pt-4 border-t border-slate-300 text-center text-xs text-slate-500 font-sans">
-          வேதாகமத்தின் 2000 கேள்விகளும் பதில்களும் • பழைய ஏற்பாடு • அச்சிடப்பட்ட டிஜிட்டல் வடிவம்
+        <div className="mt-12 pt-4 border-t border-stone-300 text-center text-xs text-stone-600 font-sans">
+          வேதாகமத்தின் கேள்விகளும் பதில்களும் • பழைய ஏற்பாடு (1000+ Q&A) • அச்சிடப்பட்ட டிஜிட்டல் வடிவம்
         </div>
 
       </div>
