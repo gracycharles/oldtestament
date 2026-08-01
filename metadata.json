@@ -1,6 +1,6 @@
 {
   "name": "Tamil Bible Q&A Digital Book",
-  "description": "Complete 1143 Questions and Answers Old Testament Tamil Bible Digital Book Reader and Printable Document App.",
+  "description": "Complete 1000+ Questions and Answers Old Testament Tamil Bible Digital Book Reader with Audio Book Tamil Speech and Printable Document App.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

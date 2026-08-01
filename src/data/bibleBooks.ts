@@ -424,10 +424,10 @@ export const BIBLE_39_BOOKS: BibleBook[] = [
     tamilName: "மல்கியா",
     englishName: "Malachi",
     chapters: 4,
-    questionCount: 26,
+    questionCount: 25,
     startPage: 65,
     endPage: 68,
     startQAId: 1118,
-    endQAId: 1143,
+    endQAId: 1142,
   }
 ];

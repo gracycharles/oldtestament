@@ -6,7 +6,7 @@ import { QA_CHUNK_3 } from './qaChunks/chunk3';
 import { QA_CHUNK_4 } from './qaChunks/chunk4';
 import { QA_CHUNK_5 } from './qaChunks/chunk5';
 
-// Combine all chunks to reach exactly 1143 Q&As
+// Combine all chunks (1000+ Q&As)
 export const ALL_QA_ITEMS: QAItem[] = [
   ...QA_CHUNK_1,
   ...QA_CHUNK_2,

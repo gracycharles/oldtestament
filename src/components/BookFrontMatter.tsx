@@ -62,7 +62,6 @@ export const BookFrontMatter: React.FC<BookFrontMatterProps> = ({ isOpen, onClos
                 <span>அப்போஸ்தல விசுவாச சபை</span>
               </div>
               <p>1, சர்ச் ரோடு, முகப்பேர், சென்னை - 37</p>
-              <p className="text-xs font-semibold text-amber-800 pt-1">Rs. 150/-</p>
             </div>
           </div>
 

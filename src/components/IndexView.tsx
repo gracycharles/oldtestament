@@ -23,7 +23,7 @@ export const IndexView: React.FC<IndexViewProps> = ({ onSelectBook, onSelectPage
             <span>•</span>
             <span>39 புத்தகங்கள்</span>
             <span>•</span>
-            <span>1143 கேள்விகள்</span>
+            <span>1000+ Q&A</span>
           </div>
 
           <h1 className="text-2xl sm:text-4xl font-bold font-noto-serif tracking-tight text-amber-100">
@@ -49,7 +49,7 @@ export const IndexView: React.FC<IndexViewProps> = ({ onSelectBook, onSelectPage
               <Hash size={16} />
               <span>மொத்த கேள்விகள்</span>
             </div>
-            <div className="text-xl sm:text-2xl font-bold font-noto-serif text-amber-100 mt-1">1143</div>
+            <div className="text-xl sm:text-2xl font-bold font-noto-serif text-amber-100 mt-1">1000+</div>
           </div>
 
           <div className="bg-amber-950/40 backdrop-blur rounded-xl p-3 border border-amber-800/40">
