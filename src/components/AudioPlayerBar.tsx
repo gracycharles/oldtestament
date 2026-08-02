@@ -135,7 +135,6 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
   // Initialize HTML5 Audio element on mount
   useEffect(() => {
     const audio = new Audio();
-    audio.setAttribute('referrerpolicy', 'no-referrer');
     audioRef.current = audio;
 
     audio.onended = () => {
@@ -144,26 +143,15 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
 
     audio.onerror = () => {
       if (!isPlayingRef.current) return;
-      console.warn("Audio element playback error, checking fallbacks...");
+      console.warn("Audio element playback error, switching to Web Speech API fallback...");
       const activeQA = currentQARef.current;
-      if (!activeQA) {
+      if (activeQA) {
+        playWithWebSpeech(activeQA);
+      } else {
         onPlayStateChange(false);
         setCurrentlyPlayingQAId(null);
         lastPlayedIdRef.current = null;
-        return;
       }
-      if (!isStaticHost && audioChunksRef.current.length > 0 && audioChunksRef.current[0].startsWith('/api/')) {
-        const spokenText = formatQAForTamilSpeech(activeQA);
-        const fallbackUrls = getFallbackTamilAudioUrls(spokenText);
-        audioChunksRef.current = fallbackUrls;
-        currentChunkIndexRef.current = 0;
-        audio.setAttribute('referrerpolicy', 'no-referrer');
-        audio.src = fallbackUrls[0];
-        audio.playbackRate = playbackRateRef.current;
-        audio.play().catch(() => playWithWebSpeech(activeQA));
-        return;
-      }
-      playWithWebSpeech(activeQA);
     };
 
     return () => {
@@ -178,7 +166,6 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
     if (nextIdx < audioChunksRef.current.length) {
       currentChunkIndexRef.current = nextIdx;
       if (audioRef.current) {
-        audioRef.current.setAttribute('referrerpolicy', 'no-referrer');
         audioRef.current.src = audioChunksRef.current[nextIdx];
         audioRef.current.playbackRate = playbackRateRef.current;
         audioRef.current.play().catch(() => {
@@ -215,17 +202,18 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
     const spokenText = formatQAForTamilSpeech(qa);
     lastPlayedIdRef.current = qa.id;
 
-    // Use Google Translate TTS fallback URLs directly for static hosts (GitHub Pages)
-    const primaryUrls = isStaticHost
-      ? getFallbackTamilAudioUrls(spokenText)
-      : getTamilAudioUrls(spokenText);
+    // Direct Web Speech API playback for static hosts (GitHub Pages) or if speechSynthesis available
+    if (isStaticHost && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      playWithWebSpeech(qa);
+      return;
+    }
 
+    const primaryUrls = getTamilAudioUrls(spokenText);
     audioChunksRef.current = primaryUrls;
     currentChunkIndexRef.current = 0;
 
     if (audioRef.current) {
       audioRef.current.pause();
-      audioRef.current.setAttribute('referrerpolicy', 'no-referrer');
       audioRef.current.src = primaryUrls[0];
       audioRef.current.playbackRate = playbackRateRef.current;
 
@@ -236,27 +224,8 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
         })
         .catch((err) => {
           console.warn("Primary audio play rejected, trying Web Speech API:", err);
-          if (!isStaticHost) {
-            const fallbackUrls = getFallbackTamilAudioUrls(spokenText);
-            audioChunksRef.current = fallbackUrls;
-            currentChunkIndexRef.current = 0;
-            if (audioRef.current) {
-              audioRef.current.setAttribute('referrerpolicy', 'no-referrer');
-              audioRef.current.src = fallbackUrls[0];
-              audioRef.current.playbackRate = playbackRateRef.current;
-              audioRef.current.play()
-                .then(() => {
-                  onPlayStateChange(true);
-                  setCurrentlyPlayingQAId(qa.id);
-                })
-                .catch(() => playWithWebSpeech(qa));
-              return;
-            }
-          }
           playWithWebSpeech(qa);
         });
-    } else {
-      playWithWebSpeech(qa);
     }
   };
 
