@@ -73,12 +73,26 @@ export function formatQAForTamilSpeech(qa: { id: number; question: string; answe
   const cleanQuestion = qa.question.replace(/\b(\d+)\b/g, (_m, n) => numberToSpokenTamil(parseInt(n, 10)));
   const cleanAnswerText = formattedAnswer.replace(/\b(\d+)\b/g, (_m, n) => numberToSpokenTamil(parseInt(n, 10)));
 
-  // Combine into unified Tamil spoken text
-  let fullSpokenText = `கேள்வி எண் ${qaIdTamil}, ${cleanQuestion}, பதில் ${cleanAnswerText}`;
+  // Clean unwanted punctuation symbols that cause TTS to pronounce character names:
+  // Strip colons, hyphens, question marks, quotes, brackets, slashes
+  let safeQuestion = cleanQuestion.replace(/[\?:\-\/\\""''`!;(){}\[\]]/g, ' ');
+  let safeAnswer = cleanAnswerText.replace(/[\?:\-\/\\""''`!;(){}\[\]]/g, ' ');
 
-  // Strip all dots, commas, question marks, colons, hyphens, and quotes to avoid speech engines pronouncing "comma", "dot" or "colon"
-  fullSpokenText = fullSpokenText.replace(/[\.,\?:\-\/\\""''`!;(){}\[\]]/g, ' ');
-  fullSpokenText = fullSpokenText.replace(/\s+/g, ' ').trim();
+  // Standardize dots to commas for natural clause pauses
+  safeQuestion = safeQuestion.replace(/\./g, ', ');
+  safeAnswer = safeAnswer.replace(/\./g, ', ');
+
+  // Combine into unified Tamil spoken text with clean comma pauses
+  let fullSpokenText = `கேள்வி எண் ${qaIdTamil}, ${safeQuestion}, பதில், ${safeAnswer}`;
+
+  // Clean up multiple spaces, multiple commas, and ensure clean ", " formatting
+  fullSpokenText = fullSpokenText
+    .replace(/\s+/g, ' ')
+    .replace(/\s*,\s*/g, ', ')
+    .replace(/(,\s*)+/g, ', ')
+    .replace(/^,\s*/, '')
+    .replace(/,\s*$/, '.')
+    .trim();
 
   return fullSpokenText;
 }
@@ -87,23 +101,42 @@ export function formatQAForTamilSpeech(qa: { id: number; question: string; answe
  * Splits Tamil spoken text into safe chunk sizes (< 180 chars) for Google TTS URL limits
  */
 export function splitTamilTextIntoAudioChunks(text: string, maxLength = 180): string[] {
-  let cleanText = text.replace(/[\.,\?:\-\/\\""''`!;(){}\[\]]/g, ' ');
+  // Strip non-pause symbols while retaining clean commas and ending dots
+  let cleanText = text.replace(/[\?:\-\/\\""''`!;(){}\[\]]/g, ' ');
   cleanText = cleanText.replace(/\s+/g, ' ').trim();
 
   if (cleanText.length <= maxLength) {
     return [cleanText];
   }
 
-  const words = cleanText.split(' ');
+  // Split on clause boundaries (commas) first to preserve natural phrasing
+  const parts = cleanText.split(/,\s*/);
   const chunks: string[] = [];
   let currentChunk = '';
 
-  for (const word of words) {
-    if ((currentChunk + ' ' + word).length <= maxLength) {
-      currentChunk = currentChunk ? currentChunk + ' ' + word : word;
+  for (const part of parts) {
+    if (!part.trim()) continue;
+
+    if ((currentChunk ? currentChunk + ', ' + part : part).length <= maxLength) {
+      currentChunk = currentChunk ? currentChunk + ', ' + part : part;
     } else {
       if (currentChunk) chunks.push(currentChunk);
-      currentChunk = word;
+
+      if (part.length > maxLength) {
+        const words = part.split(' ');
+        let subChunk = '';
+        for (const word of words) {
+          if ((subChunk + ' ' + word).length <= maxLength) {
+            subChunk = subChunk ? subChunk + ' ' + word : word;
+          } else {
+            if (subChunk) chunks.push(subChunk);
+            subChunk = word;
+          }
+        }
+        currentChunk = subChunk;
+      } else {
+        currentChunk = part;
+      }
     }
   }
   if (currentChunk) chunks.push(currentChunk);
