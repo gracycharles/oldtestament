@@ -13,7 +13,8 @@ import {
   SkipBack,
   Volume2,
   Repeat,
-  X
+  X,
+  BookOpen
 } from 'lucide-react';
 
 interface AudioPlayerBarProps {
@@ -24,6 +25,7 @@ interface AudioPlayerBarProps {
   onSelectQA: (qa: QAItem) => void;
   currentlyPlayingQAId: number | null;
   setCurrentlyPlayingQAId: (id: number | null) => void;
+  selectedBookId?: number;
 }
 
 export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
@@ -33,10 +35,12 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
   onPlayStateChange,
   onSelectQA,
   currentlyPlayingQAId,
-  setCurrentlyPlayingQAId
+  setCurrentlyPlayingQAId,
+  selectedBookId
 }) => {
   const [playbackRate, setPlaybackRate] = useState<number>(1.0);
   const [autoPlayNext, setAutoPlayNext] = useState<boolean>(true);
+  const [readBookAlone, setReadBookAlone] = useState<boolean>(false); // Read a single book alone
   const [isMinimized, setIsMinimized] = useState<boolean>(false);
 
   // Refs for tracking mutable values across callbacks without stale closure bugs
@@ -47,6 +51,7 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
   const currentQARef = useRef<QAItem | null>(currentQA);
   const allQAsRef = useRef<QAItem[]>(allQAs);
   const autoPlayNextRef = useRef<boolean>(autoPlayNext);
+  const readBookAloneRef = useRef<boolean>(readBookAlone);
   const playbackRateRef = useRef<number>(playbackRate);
   const lastPlayedIdRef = useRef<number | null>(null);
 
@@ -54,7 +59,47 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
   useEffect(() => { currentQARef.current = currentQA; }, [currentQA]);
   useEffect(() => { allQAsRef.current = allQAs; }, [allQAs]);
   useEffect(() => { autoPlayNextRef.current = autoPlayNext; }, [autoPlayNext]);
+  useEffect(() => { readBookAloneRef.current = readBookAlone; }, [readBookAlone]);
   useEffect(() => { playbackRateRef.current = playbackRate; }, [playbackRate]);
+
+  // Helper to determine next QA based on Read a Book Alone mode
+  const getNextQA = (activeQA: QAItem | null): QAItem | null => {
+    if (!activeQA) return null;
+    const allList = allQAsRef.current;
+    if (readBookAloneRef.current && activeQA.bookId) {
+      const bookList = allList.filter(q => q.bookId === activeQA.bookId);
+      const idx = bookList.findIndex(q => q.id === activeQA.id);
+      if (idx !== -1 && idx < bookList.length - 1) {
+        return bookList[idx + 1];
+      }
+      return null; // Reached end of single book
+    } else {
+      const idx = allList.findIndex(q => q.id === activeQA.id);
+      if (idx !== -1 && idx < allList.length - 1) {
+        return allList[idx + 1];
+      }
+      return null;
+    }
+  };
+
+  const getPrevQA = (activeQA: QAItem | null): QAItem | null => {
+    if (!activeQA) return null;
+    const allList = allQAsRef.current;
+    if (readBookAloneRef.current && activeQA.bookId) {
+      const bookList = allList.filter(q => q.bookId === activeQA.bookId);
+      const idx = bookList.findIndex(q => q.id === activeQA.id);
+      if (idx > 0) {
+        return bookList[idx - 1];
+      }
+      return null;
+    } else {
+      const idx = allList.findIndex(q => q.id === activeQA.id);
+      if (idx > 0) {
+        return allList[idx - 1];
+      }
+      return null;
+    }
+  };
 
   // Update playback rate on active HTML5 audio element
   useEffect(() => {
@@ -112,13 +157,11 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
     } else {
       // Question audio completed!
       const activeQA = currentQARef.current;
-      const allList = allQAsRef.current;
 
       if (autoPlayNextRef.current && activeQA) {
-        const currentIndex = allList.findIndex(q => q.id === activeQA.id);
-        if (currentIndex !== -1 && currentIndex < allList.length - 1) {
-          const nextQA = allList[currentIndex + 1];
-          onSelectQA(nextQA); // triggers state change, which effect picks up
+        const nextQA = getNextQA(activeQA);
+        if (nextQA) {
+          onSelectQA(nextQA); // triggers state change & auto-page jump
         } else {
           onPlayStateChange(false);
           setCurrentlyPlayingQAId(null);
@@ -201,10 +244,8 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
     utterance.onend = () => {
       if (autoPlayNextRef.current) {
         const activeQA = currentQARef.current || qa;
-        const allList = allQAsRef.current;
-        const currentIndex = allList.findIndex(q => q.id === activeQA.id);
-        if (currentIndex !== -1 && currentIndex < allList.length - 1) {
-          const nextQA = allList[currentIndex + 1];
+        const nextQA = getNextQA(activeQA);
+        if (nextQA) {
           onSelectQA(nextQA);
         } else {
           onPlayStateChange(false);
@@ -241,16 +282,27 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
 
   // Toggle play / pause
   const handleTogglePlay = () => {
-    if (!currentQA) return;
+    let targetQA = currentQA;
+
+    // If no QA selected, or if readBookAlone is active and currentQA doesn't match selectedBookId
+    if (!targetQA || (readBookAlone && selectedBookId && targetQA.bookId !== selectedBookId)) {
+      if (selectedBookId) {
+        targetQA = allQAs.find(q => q.bookId === selectedBookId) || allQAs[0];
+      } else {
+        targetQA = allQAs[0];
+      }
+      onSelectQA(targetQA);
+      return;
+    }
 
     if (isPlaying) {
       onPlayStateChange(false);
     } else {
-      if (lastPlayedIdRef.current === currentQA.id && audioRef.current && audioRef.current.src) {
+      if (lastPlayedIdRef.current === targetQA.id && audioRef.current && audioRef.current.src) {
         onPlayStateChange(true);
-        audioRef.current.play().catch(() => playQA(currentQA));
+        audioRef.current.play().catch(() => playQA(targetQA!));
       } else {
-        playQA(currentQA);
+        playQA(targetQA);
       }
     }
   };
@@ -272,21 +324,15 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
   // Play Next Q&A
   const handleNext = () => {
     if (!currentQA) return;
-    const currentIndex = allQAs.findIndex(q => q.id === currentQA.id);
-    if (currentIndex !== -1 && currentIndex < allQAs.length - 1) {
-      const nextQA = allQAs[currentIndex + 1];
-      onSelectQA(nextQA);
-    }
+    const nextQA = getNextQA(currentQA);
+    if (nextQA) onSelectQA(nextQA);
   };
 
   // Play Previous Q&A
   const handlePrevious = () => {
     if (!currentQA) return;
-    const currentIndex = allQAs.findIndex(q => q.id === currentQA.id);
-    if (currentIndex > 0) {
-      const prevQA = allQAs[currentIndex - 1];
-      onSelectQA(prevQA);
-    }
+    const prevQA = getPrevQA(currentQA);
+    if (prevQA) onSelectQA(prevQA);
   };
 
   // Cycle speed function
@@ -344,7 +390,7 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
           {/* Previous Question */}
           <button
             onClick={handlePrevious}
-            disabled={!currentQA || allQAs.findIndex(q => q.id === currentQA.id) <= 0}
+            disabled={!currentQA || !getPrevQA(currentQA)}
             className="p-1.5 rounded-full text-[#F7E7CE] hover:bg-[#5C1D2A] disabled:opacity-30 transition-colors"
             title="முந்தைய கேள்வி"
           >
@@ -378,7 +424,7 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
           {/* Next Question */}
           <button
             onClick={handleNext}
-            disabled={!currentQA || allQAs.findIndex(q => q.id === currentQA.id) >= allQAs.length - 1}
+            disabled={!currentQA || !getNextQA(currentQA)}
             className="p-1.5 rounded-full text-[#F7E7CE] hover:bg-[#5C1D2A] disabled:opacity-30 transition-colors"
             title="அடுத்த கேள்வி"
           >
@@ -386,8 +432,28 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
           </button>
         </div>
 
-        {/* Speed & Repeat Toggles */}
+        {/* Mode, Speed & Repeat Toggles */}
         <div className="flex items-center gap-1 pl-1 border-l border-[#6E2232]">
+          {/* Read a Book Alone Mode Toggle Pill */}
+          <button
+            onClick={() => setReadBookAlone(!readBookAlone)}
+            className={`px-2.5 py-1 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+              readBookAlone
+                ? 'bg-[#E8C88B] text-[#3B111A] shadow-xs ring-1 ring-[#E8C88B]'
+                : 'bg-[#2D0A12] text-[#E8C88B]/80 hover:text-[#FFF8E7] border border-[#7A2838]'
+            }`}
+            title={
+              readBookAlone
+                ? 'ஒரு புத்தகத்தின் கேள்விகள் மட்டும் (Read Book Alone Mode)'
+                : 'முழு வேதத்தின் கேள்விகள் (Continuous All Books Mode)'
+            }
+          >
+            <BookOpen size={14} className="shrink-0" />
+            <span className="text-[11px] whitespace-nowrap">
+              {readBookAlone ? 'புத்தகம் மட்டும்' : 'முழு வேதாகமம்'}
+            </span>
+          </button>
+
           {/* Speed Toggle Pill */}
           <button
             onClick={handleCycleSpeed}

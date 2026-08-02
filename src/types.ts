@@ -34,6 +34,7 @@ export type ViewMode = 'single' | 'spread';
 export interface ReaderSettings {
   fontFamily: FontFamily;
   fontSize: FontSize;
+  fontSizePx: number; // Dynamic font size slider (14px to 24px)
   lineSpacing: LineSpacing;
   theme: ThemeMode;
   viewMode: ViewMode;

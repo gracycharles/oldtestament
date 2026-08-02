@@ -34,25 +34,64 @@ export default function App() {
   const [currentlyPlayingQAId, setCurrentlyPlayingQAId] = useState<number | null>(null);
   const [isPlayingAudio, setIsPlayingAudio] = useState<boolean>(false);
 
-  const [settings, setSettings] = useState<ReaderSettings>({
-    fontFamily: 'noto-sans',
-    fontSize: 'medium',
-    lineSpacing: 'normal',
-    theme: 'warm',
-    viewMode: 'single',
+  const [settings, setSettings] = useState<ReaderSettings>(() => {
+    try {
+      const saved = localStorage.getItem('tamil_bible_settings');
+      if (saved) return JSON.parse(saved);
+    } catch {
+      // ignore fallback
+    }
+    return {
+      fontFamily: 'noto-sans',
+      fontSize: 'medium',
+      fontSizePx: 16,
+      lineSpacing: 'normal',
+      theme: 'warm',
+      viewMode: 'single',
+    };
   });
 
   const handleUpdateSettings = (newSettings: Partial<ReaderSettings>) => {
-    setSettings(prev => ({ ...prev, ...newSettings }));
+    setSettings(prev => {
+      const updated = { ...prev, ...newSettings };
+      try {
+        localStorage.setItem('tamil_bible_bookmarks_settings', JSON.stringify(updated));
+      } catch {
+        // ignore
+      }
+      return updated;
+    });
   };
 
   const handleSelectBook = (bookId: number) => {
     setSelectedBookId(bookId);
+    const book = BIBLE_39_BOOKS.find(b => b.id === bookId);
+    if (book) {
+      setSelectedPage(book.startPage);
+      if (!isPlayingAudio) {
+        const firstQA = ENRICHED_QA_ITEMS.find(q => q.id === book.startQAId) || ENRICHED_QA_ITEMS.find(q => q.bookId === bookId);
+        if (firstQA) {
+          setCurrentPlayingQA(firstQA);
+          setCurrentlyPlayingQAId(firstQA.id);
+        }
+      }
+    }
     setActiveTab('reader');
   };
 
   const handleSelectPage = (pageNumber: number) => {
-    setSelectedPage(pageNumber);
+    const validPage = Math.max(1, Math.min(68, pageNumber));
+    setSelectedPage(validPage);
+    const itemsPerPage = 17;
+    const firstQAIndex = (validPage - 1) * itemsPerPage;
+    const firstQA = ENRICHED_QA_ITEMS[firstQAIndex];
+    if (firstQA && firstQA.bookId) {
+      setSelectedBookId(firstQA.bookId);
+      if (!isPlayingAudio) {
+        setCurrentPlayingQA(firstQA);
+        setCurrentlyPlayingQAId(firstQA.id);
+      }
+    }
     setActiveTab('reader');
   };
 
@@ -60,13 +99,18 @@ export default function App() {
     setCurrentPlayingQA(qa);
     setCurrentlyPlayingQAId(qa.id);
     setIsPlayingAudio(true);
-    if (qa.bookId && qa.bookId !== selectedBookId) {
-      setSelectedBookId(qa.bookId);
-      const book = BIBLE_39_BOOKS.find(b => b.id === qa.bookId);
-      if (book) {
-        setSelectedPage(book.startPage);
-      }
+    
+    // Auto-Page Navigation: Calculate exact page (1..68) for this question
+    const qaIndex = ENRICHED_QA_ITEMS.findIndex(q => q.id === qa.id);
+    if (qaIndex !== -1) {
+      const itemsPerPage = 17;
+      const targetPage = Math.floor(qaIndex / itemsPerPage) + 1;
+      setSelectedPage(Math.max(1, Math.min(68, targetPage)));
     }
+    if (qa.bookId) {
+      setSelectedBookId(qa.bookId);
+    }
+    setActiveTab('reader');
   };
 
   return (
@@ -166,7 +210,7 @@ export default function App() {
           <ReaderView
             selectedBookId={selectedBookId}
             selectedPage={selectedPage}
-            onBookChange={setSelectedBookId}
+            onBookChange={handleSelectBook}
             onPageChange={setSelectedPage}
             settings={settings}
             onUpdateSettings={handleUpdateSettings}
@@ -190,6 +234,7 @@ export default function App() {
         }}
         currentlyPlayingQAId={currentlyPlayingQAId}
         setCurrentlyPlayingQAId={setCurrentlyPlayingQAId}
+        selectedBookId={selectedBookId}
       />
 
       {/* Floating Go To Top Button */}
