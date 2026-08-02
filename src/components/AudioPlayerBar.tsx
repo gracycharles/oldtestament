@@ -53,6 +53,7 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
   const autoPlayNextRef = useRef<boolean>(autoPlayNext);
   const readBookAloneRef = useRef<boolean>(readBookAlone);
   const playbackRateRef = useRef<number>(playbackRate);
+  const isPlayingRef = useRef<boolean>(isPlaying);
   const lastPlayedIdRef = useRef<number | null>(null);
 
   // Synchronize state into refs
@@ -61,6 +62,7 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
   useEffect(() => { autoPlayNextRef.current = autoPlayNext; }, [autoPlayNext]);
   useEffect(() => { readBookAloneRef.current = readBookAlone; }, [readBookAlone]);
   useEffect(() => { playbackRateRef.current = playbackRate; }, [playbackRate]);
+  useEffect(() => { isPlayingRef.current = isPlaying; }, [isPlaying]);
 
   // Helper to determine next QA based on Read a Book Alone mode
   const getNextQA = (activeQA: QAItem | null): QAItem | null => {
@@ -101,6 +103,28 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
     }
   };
 
+  // Helper to check if running on static deployment (e.g. GitHub Pages without /api/tts backend)
+  const isStaticHost = typeof window !== 'undefined' && (
+    window.location.hostname.includes('github.io') ||
+    (!window.location.hostname.includes('localhost') && !window.location.hostname.includes('run.app'))
+  );
+
+  // Load voices for Web Speech API on mount and clear lingering speech queue
+  useEffect(() => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.getVoices();
+      window.speechSynthesis.onvoiceschanged = () => {
+        window.speechSynthesis.getVoices();
+      };
+    }
+    return () => {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, []);
+
   // Update playback rate on active HTML5 audio element
   useEffect(() => {
     if (audioRef.current) {
@@ -118,24 +142,16 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
     };
 
     audio.onerror = () => {
-      console.warn("Server TTS audio error, attempting fallback URL...");
+      if (!isPlayingRef.current) return;
+      console.warn("Audio element playback error, switching to Web Speech API fallback...");
       const activeQA = currentQARef.current;
-      if (activeQA && audioChunksRef.current.length > 0) {
-        const fallbackUrls = getFallbackTamilAudioUrls(formatQAForTamilSpeech(activeQA));
-        const idx = currentChunkIndexRef.current;
-        if (fallbackUrls[idx] && audio.src !== fallbackUrls[idx]) {
-          audio.src = fallbackUrls[idx];
-          audio.playbackRate = playbackRateRef.current;
-          audio.play().catch(err => {
-            console.warn("Fallback HTML5 play failed:", err);
-            playWithWebSpeech(activeQA);
-          });
-          return;
-        }
+      if (activeQA) {
+        playWithWebSpeech(activeQA);
+      } else {
+        onPlayStateChange(false);
+        setCurrentlyPlayingQAId(null);
+        lastPlayedIdRef.current = null;
       }
-      onPlayStateChange(false);
-      setCurrentlyPlayingQAId(null);
-      lastPlayedIdRef.current = null;
     };
 
     return () => {
@@ -152,7 +168,9 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
       if (audioRef.current) {
         audioRef.current.src = audioChunksRef.current[nextIdx];
         audioRef.current.playbackRate = playbackRateRef.current;
-        audioRef.current.play().catch(console.warn);
+        audioRef.current.play().catch(() => {
+          if (currentQARef.current) playWithWebSpeech(currentQARef.current);
+        });
       }
     } else {
       // Question audio completed!
@@ -175,18 +193,24 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
     }
   };
 
-  // Play given Q&A using Google Audio TTS
+  // Play given Q&A using Google Audio TTS or Web Speech API
   const playQA = (qa: QAItem) => {
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel();
     }
 
     const spokenText = formatQAForTamilSpeech(qa);
-    const primaryUrls = getTamilAudioUrls(spokenText);
+    lastPlayedIdRef.current = qa.id;
 
+    // Direct Web Speech API playback for static hosts (GitHub Pages) or if speechSynthesis available
+    if (isStaticHost && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      playWithWebSpeech(qa);
+      return;
+    }
+
+    const primaryUrls = getTamilAudioUrls(spokenText);
     audioChunksRef.current = primaryUrls;
     currentChunkIndexRef.current = 0;
-    lastPlayedIdRef.current = qa.id;
 
     if (audioRef.current) {
       audioRef.current.pause();
@@ -199,26 +223,13 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
           setCurrentlyPlayingQAId(qa.id);
         })
         .catch((err) => {
-          console.warn("Primary audio play rejected, trying fallback:", err);
-          const fallbackUrls = getFallbackTamilAudioUrls(spokenText);
-          audioChunksRef.current = fallbackUrls;
-          if (audioRef.current) {
-            audioRef.current.src = fallbackUrls[0];
-            audioRef.current.playbackRate = playbackRateRef.current;
-            audioRef.current.play()
-              .then(() => {
-                onPlayStateChange(true);
-                setCurrentlyPlayingQAId(qa.id);
-              })
-              .catch(() => {
-                playWithWebSpeech(qa);
-              });
-          }
+          console.warn("Primary audio play rejected, trying Web Speech API:", err);
+          playWithWebSpeech(qa);
         });
     }
   };
 
-  // Web Speech API fallback
+  // Web Speech API fallback for static environments
   const playWithWebSpeech = (qa: QAItem) => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
 
@@ -229,8 +240,9 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
     utterance.lang = 'ta-IN';
     utterance.rate = playbackRateRef.current;
 
-    const taVoice = window.speechSynthesis.getVoices().find(
-      v => v.lang.startsWith('ta') || v.name.toLowerCase().includes('tamil')
+    const voices = window.speechSynthesis.getVoices();
+    const taVoice = voices.find(
+      v => v.lang.startsWith('ta') || v.lang.includes('ta-IN') || v.name.toLowerCase().includes('tamil')
     );
     if (taVoice) utterance.voice = taVoice;
 
@@ -241,8 +253,15 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
       setCurrentlyPlayingQAId(qa.id);
     };
 
+    utterance.onerror = (e) => {
+      console.warn("SpeechSynthesis error:", e);
+      onPlayStateChange(false);
+      setCurrentlyPlayingQAId(null);
+      lastPlayedIdRef.current = null;
+    };
+
     utterance.onend = () => {
-      if (autoPlayNextRef.current) {
+      if (autoPlayNextRef.current && isPlayingRef.current) {
         const activeQA = currentQARef.current || qa;
         const nextQA = getNextQA(activeQA);
         if (nextQA) {
@@ -274,8 +293,8 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
       if (audioRef.current && !audioRef.current.paused) {
         audioRef.current.pause();
       }
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window && window.speechSynthesis.speaking) {
-        window.speechSynthesis.pause();
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
       }
     }
   }, [isPlaying, currentQA?.id]);
@@ -292,16 +311,13 @@ export const AudioPlayerBar: React.FC<AudioPlayerBarProps> = ({
         targetQA = allQAs[0];
       }
       onSelectQA(targetQA);
-      return;
     }
 
     if (isPlaying) {
       onPlayStateChange(false);
     } else {
-      if (lastPlayedIdRef.current === targetQA.id && audioRef.current && audioRef.current.src) {
-        onPlayStateChange(true);
-        audioRef.current.play().catch(() => playQA(targetQA!));
-      } else {
+      onPlayStateChange(true);
+      if (targetQA) {
         playQA(targetQA);
       }
     }

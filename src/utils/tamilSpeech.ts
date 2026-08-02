@@ -76,8 +76,8 @@ export function formatQAForTamilSpeech(qa: { id: number; question: string; answe
   // Combine into unified Tamil spoken text
   let fullSpokenText = `கேள்வி எண் ${qaIdTamil}, ${cleanQuestion}, பதில் ${cleanAnswerText}`;
 
-  // Strip all dots, question marks, colons, hyphens, and quotes to avoid speech engines pronouncing "dot" or "colon"
-  fullSpokenText = fullSpokenText.replace(/[\.\?:\-\/\\""''`!;(){}\[\]]/g, ' ');
+  // Strip all dots, commas, question marks, colons, hyphens, and quotes to avoid speech engines pronouncing "comma", "dot" or "colon"
+  fullSpokenText = fullSpokenText.replace(/[\.,\?:\-\/\\""''`!;(){}\[\]]/g, ' ');
   fullSpokenText = fullSpokenText.replace(/\s+/g, ' ').trim();
 
   return fullSpokenText;
@@ -87,38 +87,23 @@ export function formatQAForTamilSpeech(qa: { id: number; question: string; answe
  * Splits Tamil spoken text into safe chunk sizes (< 180 chars) for Google TTS URL limits
  */
 export function splitTamilTextIntoAudioChunks(text: string, maxLength = 180): string[] {
-  let cleanText = text.replace(/[\.\?:\-\/\\""''`!;(){}\[\]]/g, ' ');
+  let cleanText = text.replace(/[\.,\?:\-\/\\""''`!;(){}\[\]]/g, ' ');
   cleanText = cleanText.replace(/\s+/g, ' ').trim();
 
   if (cleanText.length <= maxLength) {
     return [cleanText];
   }
 
-  const parts = cleanText.split(/,\s*/);
+  const words = cleanText.split(' ');
   const chunks: string[] = [];
   let currentChunk = '';
 
-  for (const part of parts) {
-    if ((currentChunk + ' ' + part).length <= maxLength) {
-      currentChunk = currentChunk ? currentChunk + ', ' + part : part;
+  for (const word of words) {
+    if ((currentChunk + ' ' + word).length <= maxLength) {
+      currentChunk = currentChunk ? currentChunk + ' ' + word : word;
     } else {
       if (currentChunk) chunks.push(currentChunk);
-
-      if (part.length > maxLength) {
-        const words = part.split(' ');
-        let subChunk = '';
-        for (const word of words) {
-          if ((subChunk + ' ' + word).length <= maxLength) {
-            subChunk = subChunk ? subChunk + ' ' + word : word;
-          } else {
-            if (subChunk) chunks.push(subChunk);
-            subChunk = word;
-          }
-        }
-        if (subChunk) currentChunk = subChunk;
-      } else {
-        currentChunk = part;
-      }
+      currentChunk = word;
     }
   }
   if (currentChunk) chunks.push(currentChunk);

@@ -236,12 +236,12 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
         {/* Sleek Mobile Classic Book Control Header Bar */}
         <div className={`p-3 sm:p-4 rounded-2xl border shadow-sm space-y-3 ${getThemeCardClass()}`}>
           
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             
             {/* Book & Page Selection Controls */}
             <div className="flex items-center gap-2 min-w-0 flex-1">
               {/* Book Select Dropdown */}
-              <div className="flex items-center gap-1.5 bg-[#EADCC9] dark:bg-stone-800 px-2.5 py-1.5 rounded-xl border border-[#D1C1AA] dark:border-stone-700 shrink-0 shadow-xs">
+              <div className="flex items-center gap-1.5 bg-[#EADCC9] dark:bg-stone-800 px-2.5 py-1.5 rounded-xl border border-[#D1C1AA] dark:border-stone-700 min-w-0 flex-1 sm:flex-initial shadow-xs">
                 <BookOpen size={15} className="text-[#5C1D2A] dark:text-[#E8C88B] shrink-0" />
                 <select
                   value={currentBook.id}
@@ -253,7 +253,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
                       onPageChange(b.startPage);
                     }
                   }}
-                  className="bg-transparent font-semibold text-xs sm:text-sm text-[#3B111A] dark:text-stone-100 focus:outline-none cursor-pointer max-w-[140px] sm:max-w-[210px] truncate"
+                  className="bg-transparent font-semibold text-xs sm:text-sm text-[#3B111A] dark:text-stone-100 focus:outline-none cursor-pointer w-full sm:max-w-[210px] truncate"
                 >
                   {BIBLE_39_BOOKS.map((b) => (
                     <option key={b.id} value={b.id} className="bg-[#FAF6EE] dark:bg-stone-800 text-stone-900 dark:text-stone-100">
@@ -280,7 +280,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
             </div>
 
             {/* Quick Star Filter & Settings Toggle */}
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0 pt-1 sm:pt-0 border-t sm:border-t-0 border-[#E0D3BE]/60 dark:border-stone-700/60">
               {/* Starred Bookmark Filter Button */}
               <button
                 onClick={() => setFilterStarredOnly(!filterStarredOnly)}
@@ -292,7 +292,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
                 title="நட்சத்திரமிட்ட கேள்விகள்"
               >
                 <Star size={14} className={filterStarredOnly ? 'fill-white' : 'fill-none'} />
-                <span>{bookmarks.length}</span>
+                <span>நட்சத்திரம் ({bookmarks.length})</span>
               </button>
 
               {/* Settings Sheet Toggle Button */}
@@ -305,7 +305,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
                 }`}
               >
                 <SlidersHorizontal size={14} />
-                <span className="hidden sm:inline">அமைப்புகள்</span>
+                <span>அமைப்புகள்</span>
                 <ChevronDown size={14} className={`transition-transform duration-200 ${showSettingsDrawer ? 'rotate-180' : ''}`} />
               </button>
             </div>
@@ -484,16 +484,16 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
           className={`rounded-2xl border p-3.5 sm:p-6 shadow-sm transition-all ${getThemeBgClass()} ${getFontFamilyClass()}`}
         >
           {/* Header Metadata Tag */}
-          <div className="flex items-center justify-between border-b border-[#E0D3BE] dark:border-stone-700 pb-2.5 mb-4">
-            <div className="flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[#5C1D2A] dark:text-[#E8C88B]">
-              <span className="font-bold">பழைய ஏற்பாடு</span>
-              <span>—</span>
-              <span className="text-stone-900 dark:text-stone-100 font-bold">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-[#E0D3BE] dark:border-stone-700 pb-2 mb-3">
+            <div className="flex flex-wrap items-center gap-1.5 text-xs sm:text-sm font-semibold text-[#5C1D2A] dark:text-[#E8C88B] min-w-0">
+              <span className="font-bold shrink-0">பழைய ஏற்பாடு</span>
+              <span className="text-stone-400 dark:text-stone-500 font-normal">|</span>
+              <span className="text-stone-900 dark:text-stone-100 font-bold truncate">
                 {currentBook.id}. {currentBook.tamilName} ({currentBook.englishName})
               </span>
             </div>
 
-            <span className="text-[11px] font-mono font-bold bg-[#EADCC9] dark:bg-stone-800 px-3 py-1 rounded-full text-[#3B111A] dark:text-[#E8C88B] shadow-xs">
+            <span className="text-[11px] font-mono font-bold bg-[#EADCC9] dark:bg-stone-800 px-2.5 py-0.5 rounded-full text-[#3B111A] dark:text-[#E8C88B] shadow-xs shrink-0">
               பக்கம் {selectedPage} / 68 ({readingProgress}%)
             </span>
           </div>

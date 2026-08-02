@@ -72,7 +72,7 @@ export default function App() {
         const firstQA = ENRICHED_QA_ITEMS.find(q => q.id === book.startQAId) || ENRICHED_QA_ITEMS.find(q => q.bookId === bookId);
         if (firstQA) {
           setCurrentPlayingQA(firstQA);
-          setCurrentlyPlayingQAId(firstQA.id);
+          setCurrentlyPlayingQAId(null);
         }
       }
     }
@@ -89,7 +89,7 @@ export default function App() {
       setSelectedBookId(firstQA.bookId);
       if (!isPlayingAudio) {
         setCurrentPlayingQA(firstQA);
-        setCurrentlyPlayingQAId(firstQA.id);
+        setCurrentlyPlayingQAId(null);
       }
     }
     setActiveTab('reader');
